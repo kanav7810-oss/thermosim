@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThermoSim — Heat Transfer Simulation</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff6b2b'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='6' fill='%23050508'/%3E%3Cpath d='M10 26V10a6 6 0 0 1 12 0v16' stroke='url(%23g)' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='22' r='3.5' fill='%23ff6b2b'/%3E%3Crect x='14.5' y='8' width='3' height='14' rx='1.5' fill='%23ff6b2b' opacity='0.8'/%3E%3Cpath d='M22 8c1.5-1 3 0 2 1.5' stroke='%23ff6b2b' stroke-width='1.2' fill='none' stroke-linecap='round' opacity='0.6'/%3E%3Cpath d='M22 12c1.5-1 3 0 2 1.5' stroke='%23ff6b2b' stroke-width='1.2' fill='none' stroke-linecap='round' opacity='0.4'/%3E%3C/svg%3E">
+<meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%23ff6b2b'/%3E%3Cstop offset='100%25' stop-color='%2338bdf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='6' fill='%23050508'/%3E%3Cpath d='M10 26V10a6 6 0 0 1 12 0v16' stroke='url(%23g)' stroke-width='2.5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='22' r='3.5' fill='%23ff6b2b'/%3E%3Crect x='14.5' y='8' width='3' height='14' rx='1.5' fill='%23ff6b2b' opacity='0.8'/%3E%3Cpath d='M22 8c1.5-1 3 0 2 1.5' stroke='%23ff6b2b' stroke-width='1.2' fill='none' stroke-linecap='round' opacity='0.6'/%3E%3Cpath d='M22 12c1.5-1 3 0 2 1.5' stroke='%23ff6b2b' stroke-width='1.2' fill='none' stroke-linecap='round' opacity='0.4'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#050508;--panel:#0e0e18;--glass:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.07);--accent:#ff6b2b;--cold:#38bdf8;--text:#e2e8f0;--label:#94a3b8;--font-head:'Exo 2',sans-serif;--font-mono:'Share Tech Mono',monospace}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--font-head)}
+#app{display:grid;grid-template-columns:56px 1fr 280px;grid-template-rows:1fr auto;height:100vh;transition:grid-template-columns .3s}
+#app.collapsed{grid-template-columns:56px 1fr 56px}
+#toolbar{background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;z-index:10;overflow:hidden}
+.tool-btn{width:42px;height:42px;border:none;background:transparent;color:var(--label);border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;position:relative}
+.tool-btn:hover{background:var(--glass);color:var(--text)}
+.tool-btn.active{background:rgba(255,107,43,.15);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(255,107,43,.3)}
+.tool-btn svg{width:20px;height:20px;pointer-events:none}
+.tool-btn .tip{position:absolute;left:52px;background:#1a1a2e;border:1px solid var(--border);padding:4px 8px;border-radius:4px;font-size:11px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s;z-index:100}
+.tool-btn:hover .tip{opacity:1}
+.tool-sep{width:30px;height:1px;background:var(--border);margin:4px 0}
+#canvas-wrap{position:relative;overflow:hidden;background:var(--bg)}
+#canvas-wrap canvas{position:absolute;top:0;left:0}
+#controls{background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width .3s,opacity .3s}
+#controls.hidden{width:0;opacity:0;border:none}
+.panel-section{padding:12px;border-bottom:1px solid var(--border)}
+.panel-section h3{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--label);margin-bottom:8px;font-weight:600}
+.ctrl-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ctrl-row label{font-size:12px;color:var(--label)}
+.ctrl-row .val{font-family:var(--font-mono);font-size:12px;color:var(--text);min-width:50px;text-align:right}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:rgba(255,255,255,.1);border-radius:2px;outline:none;margin:4px 0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--panel)}
+select{background:#1a1a2e;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px 8px;font-family:var(--font-head);font-size:12px;width:100%;cursor:pointer;outline:none}
+select:focus{border-color:var(--accent)}
+.toggle-btn{background:var(--glass);border:1px solid var(--border);color:var(--label);padding:4px 10px;border-radius:4px;font-size:11px;cursor:pointer;font-family:var(--font-head);transition:all .15s}
+.toggle-btn.on{background:rgba(255,107,43,.15);color:var(--accent);border-color:rgba(255,107,43,.3)}
+.preset-btn{width:100%;background:var(--glass);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:4px;font-size:12px;cursor:pointer;font-family:var(--font-head);margin-bottom:4px;text-align:left;transition:all .15s}
+.preset-btn:hover{background:rgba(255,107,43,.1);border-color:rgba(255,107,43,.3)}
+.probe-item{display:flex;align-items:center;gap:6px;padding:4px 0;font-size:12px}
+.probe-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.probe-remove{background:none;border:none;color:var(--label);cursor:pointer;font-size:14px;padding:0 4px}
+.probe-remove:hover{color:#ff4444}
+#bottom-bar{grid-column:1/-1;background:var(--panel);border-top:1px solid var(--border);display:flex;align-items:center;padding:6px 12px;gap:16px;z-index:10;overflow:hidden}
+#colorbar{height:16px;border-radius:3px;flex:1;max-width:400px;position:relative}
+#colorbar canvas{width:100%;height:100%;border-radius:3px}
+#colorbar .cb-labels{position:absolute;top:-16px;left:0;right:0;display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:10px;color:var(--label)}
+#stats{display:flex;gap:16px;font-family:var(--font-mono);font-size:11px;color:var(--label);flex-wrap:wrap}
+#stats .stat-val{color:var(--text)}
+#converged-badge{background:rgba(34,197,94,.15);color:#22c55e;padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700;letter-spacing:1px;display:none;animation:glow-pulse 2s infinite}
+#converged-badge.show{display:inline-block}
+@keyframes glow-pulse{0%,100%{box-shadow:0 0 4px rgba(34,197,94,.3)}50%{box-shadow:0 0 12px rgba(34,197,94,.6)}}
+#residual-canvas{width:80px;height:32px;border:1px solid var(--border);border-radius:3px}
+#tooltip{position:fixed;background:#1a1a2e;border:1px solid var(--border);padding:6px 10px;border-radius:4px;font-family:var(--font-mono);font-size:11px;pointer-events:none;z-index:200;display:none;white-space:nowrap}
+#tooltip .tt-label{color:var(--label)}
+#tooltip .tt-val{color:var(--text)}
+#warning{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,107,43,.1);border:1px solid rgba(255,107,43,.3);padding:12px 20px;border-radius:8px;font-size:13px;color:var(--accent);display:none;z-index:50;text-align:center}
+.brush-size{display:flex;gap:4px;align-items:center}
+.brush-size button{width:24px;height:24px;border:1px solid var(--border);background:var(--glass);color:var(--label);border-radius:4px;cursor:pointer;font-size:11px;font-family:var(--font-mono)}
+.brush-size button.active{border-color:var(--accent);color:var(--accent)}
+.scrollable{overflow-y:auto;flex:1}
+.scrollable::-webkit-scrollbar{width:4px}
+.scrollable::-webkit-scrollbar-track{background:transparent}
+.scrollable::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+#intro-overlay{position:fixed;inset:0;background:var(--bg);z-index:500;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .5s}
+#intro-overlay.fade-out{opacity:0;pointer-events:none}
+#intro-overlay h1{font-size:36px;font-weight:700;color:var(--accent);letter-spacing:2px;margin-bottom:8px}
+#intro-overlay p{color:var(--label);font-size:14px}
+</style>
+</head>
+<body>
+<div id="intro-overlay"><h1>THERMOSIM</h1><p>Heat Transfer Simulation</p></div>
+<div id="app">
+  <div id="toolbar">
+    <button class="tool-btn active" data-tool="hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2c-4 4-6 7-6 10a6 6 0 0012 0c0-3-2-6-6-10z"/><path d="M12 22c-2 0-3-1.5-3-3.5 0-1.5 1.5-3 3-5 1.5 2 3 3.5 3 5 0 2-1 3.5-3 3.5z"/></svg><span class="tip">Hot Boundary</span></button>
+    <button class="tool-btn" data-tool="cold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg><span class="tip">Cold Boundary</span></button>
+    <button class="tool-btn" data-tool="source"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg><span class="tip">Heat Source</span></button>
+    <button class="tool-btn" data-tool="wall"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg><span class="tip">Wall/Insulator</span></button>
+    <button class="tool-btn" data-tool="eraser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 20H7L3 16l9-9 8 8-4 4"/><path d="M6 11l8 8"/></svg><span class="tip">Eraser</span></button>
+    <div class="tool-sep"></div>
+    <div style="padding:0 6px;width:100%"><div style="font-size:10px;color:var(--label);margin-bottom:4px;text-align:center">BRUSH</div><div class="brush-size" style="justify-content:center"><button data-size="1">1</button><button data-size="3" class="active">3</button><button data-size="5">5</button></div></div>
+    <div style="flex:1"></div>
+    <button class="tool-btn" id="btn-collapse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 19l-7-7 7-7M13 5l7 7-7 7"/></svg><span class="tip">Collapse Panels</span></button>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="main-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+    <div id="warning">Add at least one temperature boundary to solve</div>
+  </div>
+  <div id="controls">
+    <div class="scrollable">
+      <div class="panel-section"><h3>Presets</h3><button class="preset-btn" data-preset="fin">Fin Cooling</button><button class="preset-btn" data-preset="pipe">Pipe Insulation</button><button class="preset-btn" data-preset="cpu">CPU Heatsink</button><button class="preset-btn" data-preset="furnace">Furnace Wall</button><button class="preset-btn" data-preset="blank">Blank Canvas</button></div>
+      <div class="panel-section"><h3>Material</h3><select id="material-select"><option value="50">Steel (k=50 W/m·K)</option><option value="205" selected>Aluminum (k=205 W/m·K)</option><option value="1.7">Concrete (k=1.7 W/m·K)</option><option value="0.04">Insulation Foam (k=0.04 W/m·K)</option><option value="385">Copper (k=385 W/m·K)</option></select></div>
+      <div class="panel-section"><h3>Temperatures</h3><div class="ctrl-row"><label>Hot Boundary</label></div><input type="range" id="hot-temp" min="50" max="1000" value="200" step="10"><div class="ctrl-row"><span class="val" id="hot-temp-val">200°C</span></div><div style="height:8px"></div><div class="ctrl-row"><label>Cold Boundary</label></div><input type="range" id="cold-temp" min="-50" max="50" value="20" step="5"><div class="ctrl-row"><span class="val" id="cold-temp-val">20°C</span></div></div>
+      <div class="panel-section"><h3>Heat Source</h3><div class="ctrl-row"><label>Intensity (Q)</label></div><input type="range" id="heat-source" min="0" max="10000" value="5000" step="100"><div class="ctrl-row"><span class="val" id="heat-source-val">5000 W/m³</span></div></div>
+      <div class="panel-section"><h3>Solver</h3><div class="ctrl-row"><label>Iterations/Frame</label></div><input type="range" id="solver-speed" min="1" max="20" value="5" step="1"><div class="ctrl-row"><span class="val" id="solver-speed-val">5</span></div></div>
+      <div class="panel-section"><h3>Display</h3><div class="ctrl-row"><label>Flux Arrows</label><button class="toggle-btn on" data-toggle="flux">ON</button></div><div class="ctrl-row"><label>Isotherms</label><button class="toggle-btn on" data-toggle="iso">ON</button></div><div class="ctrl-row"><label>Temp Overlay</label><button class="toggle-btn" data-toggle="temp-overlay">OFF</button></div></div>
+      <div class="panel-section"><h3>Probes (click canvas to pin)</h3><div id="probe-list"><span style="font-size:11px;color:var(--label)">No probes pinned</span></div></div>
+    </div>
+  </div>
+  <div id="bottom-bar">
+    <div id="colorbar"><div class="cb-labels"><span id="cb-min">0°C</span><span id="cb-max">100°C</span></div><canvas id="colorbar-canvas" height="16"></canvas></div>
+    <div id="stats"><span>Max: <span class="stat-val" id="stat-max">—</span></span><span>Min: <span class="stat-val" id="stat-min">—</span></span><span>Residual: <span class="stat-val" id="stat-res">—</span></span><span id="converged-badge">CONVERGED</span><canvas id="residual-canvas" width="80" height="32"></canvas></div>
+  </div>
+</div>
+<div id="tooltip"><span class="tt-label">T = </span><span class="tt-val" id="tt-temp"></span><span class="tt-label"> | </span><span class="tt-val" id="tt-kelvin"></span></div>
+<script>
+// === CONSTANTS ===
+const N = 120;
+const CELL_SIZE = 5;
+const CANVAS_SIZE = N * CELL_SIZE;
+const EMPTY = 0, WALL = 1, HOT = 2, COLD = 3, SOURCE = 4;
+
+// === GRID STATE ===
+const temp = new Float32Array(N * N);
+const cellType = new Uint8Array(N * N);
+const residualHistory = new Float32Array(80);
+let residualHistoryIdx = 0;
+let residualVal = 1;
+let hasBoundary = false;
+let converged = false;
+let frameCount = 0;
+
+// === SOLVER STATE ===
+let k = 205;
+let hotTemp = 200;
+let coldTemp = 20;
+let heatSourceVal = 5000;
+let solverIters = 5;
+const h = 0.01;
+
+// === DISPLAY STATE ===
+let showFlux = true;
+let showIso = true;
+let showTempOverlay = false;
+
+// === INPUT STATE ===
+let currentTool = 'hot';
+let brushSize = 3;
+let isDrawing = false;
+let lastCell = null;
+let probes = [];
+let mouseCell = null;
+
+// === CANVAS SETUP ===
+const mainCanvas = document.getElementById('main-canvas');
+const overlayCanvas = document.getElementById('overlay-canvas');
+const mainCtx = mainCanvas.getContext('2d');
+const overlayCtx = overlayCanvas.getContext('2d');
+mainCanvas.width = CANVAS_SIZE;
+mainCanvas.height = CANVAS_SIZE;
+overlayCanvas.width = CANVAS_SIZE;
+overlayCanvas.height = CANVAS_SIZE;
+
+const imageData = mainCtx.createImageData(CANVAS_SIZE, CANVAS_SIZE);
+const pixels = imageData.data;
+
+// === COLORMAP ===
+const cmStops = [
+  {t:0.0,r:10,g:10,b:255},{t:0.17,r:0,g:180,b:255},{t:0.33,r:0,g:255,b:180},
+  {t:0.5,r:0,g:255,b:50},{t:0.67,r:255,g:255,b:0},{t:0.83,r:255,g:120,b:0},{t:1.0,r:255,g:255,b:255}
+];
+
+function lerpColor(t){
+  t=Math.max(0,Math.min(1,t));
+  for(let i=0;i<cmStops.length-1;i++){
+    if(t>=cmStops[i].t&&t<=cmStops[i+1].t){
+      const s0=cmStops[i],s1=cmStops[i+1],lt=(t-s0.t)/(s1.t-s0.t);
+      return{r:s0.r+(s1.r-s0.r)*lt,g:s0.g+(s1.g-s0.g)*lt,b:s0.b+(s1.b-s0.b)*lt};
+    }
+  }
+  return cmStops[cmStops.length-1];
+}
+
+function getTempRange(){
+  let mn=Infinity,mx=-Infinity;
+  for(let i=0;i<N*N;i++){
+    if(cellType[i]===WALL)continue;
+    if(temp[i]<mn)mn=temp[i];
+    if(temp[i]>mx)mx=temp[i];
+  }
+  if(!isFinite(mn)){mn=0;mx=100;}
+  if(mx-mn<1)mx=mn+100;
+  return{min:mn,max:mx};
+}
+
+// === GAUSS-SEIDEL SOLVER ===
+// Heat equation: ∇²T = -Q/k
+// Finite difference: T[i][j] = (T[i+1][j] + T[i-1][j] + T[i][j+1] + T[i][j-1] + Q·h²/k) / 4
+function solveStep(){
+  let maxRes=0;
+  const qh2k=heatSourceVal*h*h/k;
+  for(let j=1;j<N-1;j++){
+    for(let i=1;i<N-1;i++){
+      const idx=j*N+i;
+      if(cellType[idx]===WALL)continue;
+      if(cellType[idx]===HOT){temp[idx]=hotTemp;continue;}
+      if(cellType[idx]===COLD){temp[idx]=coldTemp;continue;}
+      const oldT=temp[idx];
+      const sum=temp[idx-1]+temp[idx+1]+temp[(j-1)*N+i]+temp[(j+1)*N+i];
+      temp[idx]=(sum+qh2k)/4;
+      const res=Math.abs(temp[idx]-oldT);
+      if(res>maxRes)maxRes=res;
+    }
+  }
+  // Neumann BC: insulated edges (zero flux)
+  for(let i=0;i<N;i++){
+    if(cellType[i]===EMPTY)temp[i]=temp[N+i];
+    if(cellType[(N-1)*N+i]===EMPTY)temp[(N-1)*N+i]=temp[(N-2)*N+i];
+    if(cellType[i*N]===EMPTY)temp[i*N]=temp[i*N+1];
+    if(cellType[i*N+N-1]===EMPTY)temp[i*N+N-1]=temp[i*N+N-2];
+  }
+  return maxRes;
+}
+
+function runSolver(){
+  residualVal=0;
+  for(let s=0;s<solverIters;s++){
+    const r=solveStep();
+    if(r>residualVal)residualVal=r;
+  }
+  residualHistory[residualHistoryIdx%80]=residualVal;
+  residualHistoryIdx++;
+  converged=residualVal<0.01&&frameCount>30;
+}
+
+// === COLORMAP RENDERER ===
+function renderField(){
+  const{min,max}=getTempRange();
+  const range=max-min;
+  for(let j=0;j<N;j++){
+    for(let i=0;i<N;i++){
+      const idx=j*N+i;
+      const t=cellType[idx]===WALL?0:(temp[idx]-min)/range;
+      const c=lerpColor(t);
+      for(let dy=0;dy<CELL_SIZE;dy++){
+        for(let dx=0;dx<CELL_SIZE;dx++){
+          const p4=((j*CELL_SIZE+dy)*CANVAS_SIZE+(i*CELL_SIZE+dx))*4;
+          pixels[p4]=c.r;pixels[p4+1]=c.g;pixels[p4+2]=c.b;pixels[p4+3]=255;
+        }
+      }
+    }
+  }
+  mainCtx.putImageData(imageData,0,0);
+  // Wall hatching
+  for(let j=0;j<N;j++){
+    for(let i=0;i<N;i++){
+      const idx=j*N+i;
+      if(cellType[idx]===WALL){
+        mainCtx.fillStyle='rgba(40,40,50,0.85)';
+        mainCtx.fillRect(i*CELL_SIZE,j*CELL_SIZE,CELL_SIZE,CELL_SIZE);
+        mainCtx.strokeStyle='rgba(80,80,90,0.5)';
+        mainCtx.lineWidth=0.5;
+        mainCtx.beginPath();
+        mainCtx.moveTo(i*CELL_SIZE,j*CELL_SIZE);
+        mainCtx.lineTo((i+1)*CELL_SIZE,(j+1)*CELL_SIZE);
+        mainCtx.stroke();
+      }
+    }
+  }
+  // Heat source glow
+  for(let j=0;j<N;j++){
+    for(let i=0;i<N;i++){
+      const idx=j*N+i;
+      if(cellType[idx]===SOURCE){
+        const cx=i*CELL_SIZE+CELL_SIZE/2,cy=j*CELL_SIZE+CELL_SIZE/2;
+        const grad=mainCtx.createRadialGradient(cx,cy,0,cx,cy,CELL_SIZE*0.8);
+        grad.addColorStop(0,'rgba(255,200,50,0.6)');
+        grad.addColorStop(1,'rgba(255,100,0,0)');
+        mainCtx.fillStyle=grad;
+        mainCtx.fillRect(i*CELL_SIZE-CELL_SIZE*0.3,j*CELL_SIZE-CELL_SIZE*0.3,CELL_SIZE*1.6,CELL_SIZE*1.6);
+      }
+    }
+  }
+}
+
+// === MARCHING SQUARES (Isothermal Contours) ===
+function marchingSquares(level){
+  const lines=[];
+  for(let j=0;j<N-1;j++){
+    for(let i=0;i<N-1;i++){
+      const v00=temp[j*N+i],v10=temp[j*N+i+1],v01=temp[(j+1)*N+i],v11=temp[(j+1)*N+i+1];
+      let idx=0;
+      if(v00>=level)idx|=1;if(v10>=level)idx|=2;if(v11>=level)idx|=4;if(v01>=level)idx|=8;
+      if(idx===0||idx===15)continue;
+      function interp(ax,ay,bx,by,va,vb){
+        const tt=(level-va)/(vb-va+1e-10);
+        return[ax+tt*(bx-ax),ay+tt*(by-ay)];
+      }
+      const edges=[[i,j,i+1,j],[i+1,j,i+1,j+1],[i+1,j+1,i,j+1],[i,j+1,i,j]];
+      const vals=[v00,v10,v11,v01];
+      const ints=[];
+      for(let e=0;e<4;e++){
+        const[ax,ay,bx,by]=edges[e];
+        const va=vals[e],vb=vals[(e+1)%4];
+        if((va>=level&&vb<level)||(va<level&&vb>=level))ints.push(interp(ax,ay,bx,by,va,vb));
+      }
+      if(ints.length===2)lines.push([ints[0],ints[1]]);
+      else if(ints.length===4){lines.push([ints[0],ints[1]]);lines.push([ints[2],ints[3]]);}
+    }
+  }
+  return lines;
+}
+
+function renderIsotherms(){
+  if(!showIso)return;
+  const{min,max}=getTempRange();
+  const step=50;
+  const startLevel=Math.ceil(min/step)*step;
+  const dashOffset=(frameCount*0.5)%20;
+  overlayCtx.save();
+  overlayCtx.strokeStyle='rgba(255,255,255,0.35)';
+  overlayCtx.lineWidth=1;
+  overlayCtx.setLineDash([6,4]);
+  overlayCtx.lineDashOffset=-dashOffset;
+  for(let level=startLevel;level<=max;level+=step){
+    const lines=marchingSquares(level);
+    overlayCtx.beginPath();
+    for(const[a,b]of lines){overlayCtx.moveTo(a[0]*CELL_SIZE,a[1]*CELL_SIZE);overlayCtx.lineTo(b[0]*CELL_SIZE,b[1]*CELL_SIZE);}
+    overlayCtx.stroke();
+  }
+  overlayCtx.restore();
+}
+
+// === HEAT FLUX ARROWS ===
+// q = -k·∇T
+function renderFluxArrows(){
+  if(!showFlux)return;
+  const spacing=8,minMag=0.5;
+  overlayCtx.save();
+  for(let j=1;j<N-1;j+=spacing){
+    for(let i=1;i<N-1;i+=spacing){
+      const idx=j*N+i;
+      if(cellType[idx]===WALL)continue;
+      const dTdx=(temp[idx+1]-temp[idx-1])/(2*h);
+      const dTdy=(temp[(j+1)*N+i]-temp[(j-1)*N+i])/(2*h);
+      const qx=-k*dTdx,qy=-k*dTdy;
+      const mag=Math.sqrt(qx*qx+qy*qy);
+      if(mag<minMag)continue;
+      const cx=(i+0.5)*CELL_SIZE,cy=(j+0.5)*CELL_SIZE;
+      const scale=Math.min(mag*0.003,CELL_SIZE*1.5);
+      const angle=Math.atan2(qy,qx);
+      const t=Math.min(mag/500,1);
+      const r=Math.floor(255*t),b=Math.floor(255*(1-t));
+      overlayCtx.strokeStyle=`rgba(${r},${Math.floor(100*(1-Math.abs(t-0.5)*2))},${b},0.6)`;
+      overlayCtx.lineWidth=1;
+      const ex=cx+Math.cos(angle)*scale,ey=cy+Math.sin(angle)*scale;
+      overlayCtx.beginPath();overlayCtx.moveTo(cx,cy);overlayCtx.lineTo(ex,ey);overlayCtx.stroke();
+      const hl=3;
+      overlayCtx.beginPath();
+      overlayCtx.moveTo(ex,ey);overlayCtx.lineTo(ex-hl*Math.cos(angle-0.5),ey-hl*Math.sin(angle-0.5));
+      overlayCtx.moveTo(ex,ey);overlayCtx.lineTo(ex-hl*Math.cos(angle+0.5),ey-hl*Math.sin(angle+0.5));
+      overlayCtx.stroke();
+    }
+  }
+  overlayCtx.restore();
+}
+
+// === TEMPERATURE OVERLAY ===
+function renderTempOverlay(){
+  if(!showTempOverlay)return;
+  overlayCtx.save();
+  overlayCtx.font='9px "Share Tech Mono"';
+  overlayCtx.fillStyle='rgba(255,255,255,0.7)';
+  overlayCtx.textAlign='center';overlayCtx.textBaseline='middle';
+  for(let j=0;j<N;j+=10){for(let i=0;i<N;i+=10){const idx=j*N+i;if(cellType[idx]===WALL)continue;overlayCtx.fillText(temp[idx].toFixed(0),(i+0.5)*CELL_SIZE,(j+0.5)*CELL_SIZE);}}
+  overlayCtx.restore();
+}
+
+// === PROBES ===
+function renderProbes(){
+  for(const p of probes){
+    const cx=(p.i+0.5)*CELL_SIZE,cy=(p.j+0.5)*CELL_SIZE;
+    const t=temp[p.j*N+p.i];
+    const{min,max}=getTempRange();
+    const nt=(t-min)/(max-min);
+    const c=lerpColor(nt);
+    const pulse=0.5+0.5*Math.sin(frameCount*0.08);
+    const r=4+pulse*3;
+    overlayCtx.save();
+    overlayCtx.beginPath();overlayCtx.arc(cx,cy,r,0,Math.PI*2);
+    overlayCtx.fillStyle=`rgba(${c.r},${c.g},${c.b},${0.3+pulse*0.3})`;overlayCtx.fill();
+    overlayCtx.strokeStyle=`rgba(${c.r},${c.g},${c.b},0.9)`;overlayCtx.lineWidth=1.5;overlayCtx.stroke();
+    overlayCtx.beginPath();overlayCtx.arc(cx,cy,2,0,Math.PI*2);overlayCtx.fillStyle='#fff';overlayCtx.fill();
+    overlayCtx.font='10px "Share Tech Mono"';overlayCtx.fillStyle='#fff';overlayCtx.textAlign='left';overlayCtx.textBaseline='bottom';
+    overlayCtx.fillText(`${t.toFixed(1)}°C`,cx+8,cy-4);
+    overlayCtx.restore();
+  }
+}
+
+// === RESIDUAL GRAPH ===
+function renderResidualGraph(){
+  const rc=document.getElementById('residual-canvas');
+  const rctx=rc.getContext('2d');
+  rctx.clearRect(0,0,80,32);
+  rctx.fillStyle='rgba(10,10,20,0.8)';rctx.fillRect(0,0,80,32);
+  let maxR=0;
+  for(let i=0;i<80;i++)if(residualHistory[i]>maxR)maxR=residualHistory[i];
+  if(maxR<0.01)maxR=1;
+  rctx.beginPath();rctx.strokeStyle='#22c55e';rctx.lineWidth=1.5;
+  for(let i=0;i<80;i++){
+    const idx=(residualHistoryIdx-80+i+80)%80;
+    const v=residualHistory[idx];
+    const x=i,y=30-(Math.log10(v+1e-10)/Math.log10(maxR+1e-10))*28;
+    if(i===0)rctx.moveTo(x,y);else rctx.lineTo(x,y);
+  }
+  rctx.stroke();
+}
+
+// === COLORBAR ===
+function renderColorbar(){
+  const cb=document.getElementById('colorbar-canvas');
+  const ctx=cb.getContext('2d');
+  const w=cb.parentElement.clientWidth;
+  cb.width=w;
+  const{min,max}=getTempRange();
+  for(let x=0;x<w;x++){const t=x/w;const c=lerpColor(t);ctx.fillStyle=`rgb(${c.r|0},${c.g|0},${c.b|0})`;ctx.fillRect(x,0,1,16);}
+  document.getElementById('cb-min').textContent=`${min.toFixed(0)}°C`;
+  document.getElementById('cb-max').textContent=`${max.toFixed(0)}°C`;
+}
+
+// === INPUT HANDLER ===
+function getCellFromMouse(e){
+  const rect=mainCanvas.getBoundingClientRect();
+  const sx=CANVAS_SIZE/rect.width,sy=CANVAS_SIZE/rect.height;
+  const x=(e.clientX-rect.left)*sx,y=(e.clientY-rect.top)*sy;
+  return{i:Math.floor(x/CELL_SIZE),j:Math.floor(y/CELL_SIZE)};
+}
+
+function paintCell(i,j){
+  if(i<0||i>=N||j<0||j>=N)return;
+  const r=Math.floor(brushSize/2);
+  for(let dy=-r;dy<=r;dy++){
+    for(let dx=-r;dx<=r;dx++){
+      const ni=i+dx,nj=j+dy;
+      if(ni<0||ni>=N||nj<0||nj>=N)continue;
+      const idx=nj*N+ni;
+      if(currentTool==='eraser'){cellType[idx]=EMPTY;temp[idx]=(hotTemp+coldTemp)/2;}
+      else if(currentTool==='hot'){cellType[idx]=HOT;temp[idx]=hotTemp;}
+      else if(currentTool==='cold'){cellType[idx]=COLD;temp[idx]=coldTemp;}
+      else if(currentTool==='wall'){cellType[idx]=WALL;}
+      else if(currentTool==='source'){cellType[idx]=SOURCE;temp[idx]=(temp[idx]+hotTemp)*0.5;}
+    }
+  }
+  hasBoundary=checkHasBoundary();
+  converged=false;
+}
+
+function checkHasBoundary(){
+  for(let i=0;i<N*N;i++)if(cellType[i]===HOT||cellType[i]===COLD)return true;
+  return false;
+}
+
+function bresenhamLine(x0,y0,x1,y1,fn){
+  const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0);
+  const sx=x0<x1?1:-1,sy=y0<y1?1:-1;
+  let err=dx-dy;
+  while(true){fn(x0,y0);if(x0===x1&&y0===y1)break;const e2=2*err;if(e2>-dy){err-=dy;x0+=sx;}if(e2<dx){err+=dx;y0+=sy;}}
+}
+
+mainCanvas.addEventListener('mousedown',(e)=>{if(e.button!==0)return;const c=getCellFromMouse(e);isDrawing=true;lastCell=c;paintCell(c.i,c.j);});
+mainCanvas.addEventListener('mousemove',(e)=>{
+  const c=getCellFromMouse(e);mouseCell=c;
+  if(isDrawing&&lastCell){bresenhamLine(lastCell.i,lastCell.j,c.i,c.j,(i,j)=>paintCell(i,j));}
+  lastCell=c;
+  if(c.i>=0&&c.i<N&&c.j>=0&&c.j<N){
+    const idx=c.j*N+c.i;const t=temp[idx];
+    const tooltip=document.getElementById('tooltip');
+    tooltip.style.display='block';tooltip.style.left=(e.clientX+12)+'px';tooltip.style.top=(e.clientY-30)+'px';
+    document.getElementById('tt-temp').textContent=`${t.toFixed(1)}°C`;
+    document.getElementById('tt-kelvin').textContent=`${(t+273.15).toFixed(1)}K`;
+  }
+});
+mainCanvas.addEventListener('mouseup',()=>{isDrawing=false;lastCell=null;});
+mainCanvas.addEventListener('mouseleave',()=>{isDrawing=false;lastCell=null;mouseCell=null;document.getElementById('tooltip').style.display='none';});
+mainCanvas.addEventListener('click',(e)=>{
+  const c=getCellFromMouse(e);
+  if(c.i>=0&&c.i<N&&c.j>=0&&c.j<N&&probes.length<5){probes.push({i:c.i,j:c.j});updateProbeList();}
+});
+
+// === UI CONTROLLER ===
+document.querySelectorAll('.tool-btn[data-tool]').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tool-btn[data-tool]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');currentTool=btn.dataset.tool;});});
+document.querySelectorAll('.brush-size button').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.brush-size button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');brushSize=parseInt(btn.dataset.size);});});
+document.getElementById('material-select').addEventListener('change',(e)=>{k=parseFloat(e.target.value);converged=false;});
+document.getElementById('hot-temp').addEventListener('input',(e)=>{hotTemp=parseInt(e.target.value);document.getElementById('hot-temp-val').textContent=`${hotTemp}°C`;for(let i=0;i<N*N;i++)if(cellType[i]===HOT)temp[i]=hotTemp;converged=false;});
+document.getElementById('cold-temp').addEventListener('input',(e)=>{coldTemp=parseInt(e.target.value);document.getElementById('cold-temp-val').textContent=`${coldTemp}°C`;for(let i=0;i<N*N;i++)if(cellType[i]===COLD)temp[i]=coldTemp;converged=false;});
+document.getElementById('heat-source').addEventListener('input',(e)=>{heatSourceVal=parseInt(e.target.value);document.getElementById('heat-source-val').textContent=`${heatSourceVal} W/m³`;converged=false;});
+document.getElementById('solver-speed').addEventListener('input',(e)=>{solverIters=parseInt(e.target.value);document.getElementById('solver-speed-val').textContent=solverIters;});
+document.querySelectorAll('.toggle-btn[data-toggle]').forEach(btn=>{btn.addEventListener('click',()=>{btn.classList.toggle('on');const isOn=btn.classList.contains('on');btn.textContent=isOn?'ON':'OFF';const key=btn.dataset.toggle;if(key==='flux')showFlux=isOn;if(key==='iso')showIso=isOn;if(key==='temp-overlay')showTempOverlay=isOn;});});
+document.getElementById('btn-collapse').addEventListener('click',()=>{document.getElementById('app').classList.toggle('collapsed');document.getElementById('controls').classList.toggle('hidden');});
+document.addEventListener('keydown',(e)=>{if(e.key==='Tab'){e.preventDefault();document.getElementById('app').classList.toggle('collapsed');document.getElementById('controls').classList.toggle('hidden');}});
+
+function updateProbeList(){
+  const list=document.getElementById('probe-list');
+  if(probes.length===0){list.innerHTML='<span style="font-size:11px;color:var(--label)">No probes pinned</span>';return;}
+  list.innerHTML='';
+  probes.forEach((p,idx)=>{
+    const t=temp[p.j*N+p.i];const{min,max}=getTempRange();
+    const nt=(t-min)/(max-min);const c=lerpColor(nt);
+    const div=document.createElement('div');div.className='probe-item';
+    div.innerHTML=`<span class="probe-dot" style="background:rgb(${c.r|0},${c.g|0},${c.b|0})"></span><span>P${idx+1}: ${t.toFixed(1)}°C</span><button class="probe-remove" data-idx="${idx}">×</button>`;
+    list.appendChild(div);
+  });
+  list.querySelectorAll('.probe-remove').forEach(btn=>{btn.addEventListener('click',()=>{probes.splice(parseInt(btn.dataset.idx),1);updateProbeList();});});
+}
+
+// === PRESET LOADER ===
+function clearGrid(){temp.fill(0);cellType.fill(EMPTY);residualHistory.fill(0);residualHistoryIdx=0;residualVal=1;hasBoundary=false;converged=false;frameCount=0;probes=[];updateProbeList();}
+function setRect(i1,j1,i2,j2,type){for(let j=Math.max(0,j1);j<Math.min(N,j2);j++)for(let i=Math.max(0,i1);i<Math.min(N,i2);i++){const idx=j*N+i;cellType[idx]=type;if(type===HOT)temp[idx]=hotTemp;else if(type===COLD)temp[idx]=coldTemp;}}
+function setLine(i1,j1,i2,j2,type){const dx=Math.abs(i2-i1),dy=Math.abs(j2-j1);const sx=i1<i2?1:-1,sy=j1<j2?1:-1;let err=dx-dy;let ci=i1,cj=j1;while(true){if(ci>=0&&ci<N&&cj>=0&&cj<N){const idx=cj*N+ci;cellType[idx]=type;if(type===HOT)temp[idx]=hotTemp;else if(type===COLD)temp[idx]=coldTemp;}if(ci===i2&&cj===j2)break;const e2=2*err;if(e2>-dy){err-=dy;ci+=sx;}if(e2<dx){err+=dx;cj+=sy;}}}
+function setCircle(ci,cj,r,type){for(let j=cj-r;j<=cj+r;j++)for(let i=ci-r;i<=ci+r;i++){if(i<0||i>=N||j<0||j>=N)continue;if((i-ci)**2+(j-cj)**2<=r*r){const idx=j*N+i;cellType[idx]=type;if(type===HOT)temp[idx]=hotTemp;else if(type===COLD)temp[idx]=coldTemp;}}}
+
+function loadPreset(name){
+  clearGrid();
+  if(name==='fin'){
+    hotTemp=200;coldTemp=25;
+    document.getElementById('hot-temp').value=200;document.getElementById('cold-temp').value=25;
+    document.getElementById('hot-temp-val').textContent='200°C';document.getElementById('cold-temp-val').textContent='25°C';
+    setRect(0,N-3,N,N,HOT);
+    const finW=4,finH=70,positions=[30,60,90];
+    for(const fx of positions)setRect(fx,N-3-finH,fx+finW,N-3,WALL);
+    for(const fx of positions)setRect(fx,N-3-finH,fx+finW,N-3-finH+2,COLD);
+    setRect(0,0,N,2,COLD);
+  }else if(name==='pipe'){
+    hotTemp=300;coldTemp=20;
+    document.getElementById('hot-temp').value=300;document.getElementById('cold-temp').value=20;
+    document.getElementById('hot-temp-val').textContent='300°C';document.getElementById('cold-temp-val').textContent='20°C';
+    setCircle(60,60,12,HOT);
+    setCircle(60,60,25,WALL);
+    for(let j=35;j<=85;j++)for(let i=35;i<=85;i++)if((i-60)**2+(j-60)**2<=12*12)cellType[j*N+i]=EMPTY;
+    setRect(0,0,N,3,COLD);setRect(0,N-3,N,N,COLD);setRect(0,0,3,N,COLD);setRect(N-3,0,N,N,COLD);
+  }else if(name==='cpu'){
+    hotTemp=85;coldTemp=25;
+    document.getElementById('hot-temp').value=85;document.getElementById('cold-temp').value=25;
+    document.getElementById('hot-temp-val').textContent='85°C';document.getElementById('cold-temp-val').textContent='25°C';
+    setRect(45,45,75,75,HOT);
+    setRect(35,35,85,85,WALL);setRect(45,45,75,75,HOT);
+    for(let i=38;i<=82;i+=6)setRect(i,20,i+3,35,WALL);
+    setRect(0,0,N,3,COLD);setRect(0,N-3,N,N,COLD);setRect(0,0,3,N,COLD);setRect(N-3,0,N,N,COLD);
+  }else if(name==='furnace'){
+    hotTemp=800;coldTemp=25;
+    document.getElementById('hot-temp').value=800;document.getElementById('cold-temp').value=25;
+    document.getElementById('hot-temp-val').textContent='800°C';document.getElementById('cold-temp-val').textContent='25°C';
+    setRect(5,5,N-5,N-5,HOT);
+    setRect(0,0,8,N,WALL);setRect(N-8,0,N,N,WALL);setRect(0,0,N,8,WALL);setRect(0,N-8,N,N,WALL);
+    setRect(8,0,16,N,WALL);setRect(N-16,0,N-8,N,WALL);setRect(0,8,N,16,WALL);setRect(0,N-16,N,N-8,WALL);
+    setRect(16,0,N-16,3,COLD);setRect(16,N-3,N-16,N,COLD);setRect(0,16,3,N-16,COLD);setRect(N-3,16,N,N-16,COLD);
+  }
+  hasBoundary=checkHasBoundary();converged=false;frameCount=0;
+}
+
+document.querySelectorAll('.preset-btn').forEach(btn=>{btn.addEventListener('click',()=>loadPreset(btn.dataset.preset));});
+
+// === ANIMATION LOOP ===
+function updateStats(){
+  const{min,max}=getTempRange();
+  document.getElementById('stat-max').textContent=`${max.toFixed(1)}°C`;
+  document.getElementById('stat-min').textContent=`${min.toFixed(1)}°C`;
+  document.getElementById('stat-res').textContent=residualVal<0.001?residualVal.toExponential(1):residualVal.toFixed(4);
+  const badge=document.getElementById('converged-badge');
+  if(converged&&hasBoundary)badge.classList.add('show');else badge.classList.remove('show');
+  document.getElementById('warning').style.display=hasBoundary?'none':'block';
+  updateProbeList();
+}
+
+function animate(){
+  frameCount++;
+  if(hasBoundary)runSolver();
+  renderField();
+  overlayCtx.clearRect(0,0,CANVAS_SIZE,CANVAS_SIZE);
+  renderIsotherms();renderFluxArrows();renderTempOverlay();renderProbes();
+  renderColorbar();renderResidualGraph();
+  if(frameCount%10===0)updateStats();
+  requestAnimationFrame(animate);
+}
+
+// === INTRO SEQUENCE ===
+function runIntro(){
+  const overlay=document.getElementById('intro-overlay');
+  loadPreset('fin');
+  setTimeout(()=>{overlay.classList.add('fade-out');setTimeout(()=>overlay.remove(),600);},1500);
+  animate();
+}
+
+runIntro();
+</script>
+</body>
+</html>
